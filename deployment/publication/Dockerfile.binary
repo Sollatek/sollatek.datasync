@@ -1,4 +1,4 @@
-ARG BASE_IMAGE=mcr.microsoft.com/dotnet/runtime:10.0
+ARG BASE_IMAGE=mcr.microsoft.com/dotnet/runtime:10.0.15@sha256:116e9caba2b281671b9157a5ca8d1171ec0868b5cd00272500ab13a6dc384a48
 FROM ${BASE_IMAGE}
 WORKDIR /app
 COPY datasync/ .

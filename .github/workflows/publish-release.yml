@@ -124,13 +124,60 @@ jobs:
       - name: Test solution
         run: dotnet test Sollatek.DataSync.sln -c Release --disable-build-servers -m:1 --verbosity minimal -p:RestoreLockedMode=true
 
+  validate-release-dependencies:
+    name: Validate release dependencies
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.ref_type == 'branch' &&
+      startsWith(github.ref, 'refs/heads/release/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+
+      - name: Require reviewed versions, licenses and locked NuGet audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/check-release-dependencies.py --source "$GITHUB_SHA" \
+            --dockerfile deployment/publication/Dockerfile.binary --images-file "$RUNNER_TEMP/release-base-images"
+          dotnet restore Sollatek.DataSync.sln --locked-mode --configfile NuGet.Config '-p:NuGetAudit=true' '-p:NuGetAuditMode=all' '-p:NuGetAuditLevel=low' '-p:WarningsAsErrors=NU1900%3BNU1901%3BNU1902%3BNU1903%3BNU1904%3BNU1905'
+          project=Sollatek.DataSync/Sollatek.DataSync.csproj
+          release_properties=(-p:DataSyncProvider=all -p:DataSyncMonitoringProvider=none -p:Configuration=Release)
+          audit_flags=('-p:NuGetAudit=true' '-p:NuGetAuditMode=all' '-p:NuGetAuditLevel=low'
+            '-p:WarningsAsErrors=NU1900%3BNU1901%3BNU1902%3BNU1903%3BNU1904%3BNU1905')
+          dotnet restore "$project" --locked-mode --configfile NuGet.Config "${release_properties[@]}" "${audit_flags[@]}"
+          # The locked graph contains all supported RIDs from Directory.Build.props.
+          dotnet restore "$project" --locked-mode --configfile NuGet.Config -p:SelfContained=true \
+            -p:UseAppHost=true "${release_properties[@]}" "${audit_flags[@]}"
+          jq -r '.targets | keys[]' Sollatek.DataSync/obj/project.assets.json
+
+      - name: Audit the pinned base for both release architectures
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r base; do
+            for platform in linux/amd64 linux/arm64; do
+              docker run --rm aquasec/trivy@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb image --image-src remote --platform "$platform" \
+                --scanners vuln --exit-code 1 "$base"
+            done
+          done < "$RUNNER_TEMP/release-base-images"
+
   publish-release:
     name: Publish approved public release
     if: >-
       github.event_name == 'workflow_dispatch' &&
       github.ref_type == 'branch' &&
       startsWith(github.ref, 'refs/heads/release/')
-    needs: validate
+    needs: [validate, validate-release-dependencies]
     runs-on: ubuntu-24.04
     environment:
       name: ${{ github.actor == vars.PUBLIC_RELEASE_OWNER && github.triggering_actor == vars.PUBLIC_RELEASE_OWNER && 'public-release-owner' || 'public-release' }}

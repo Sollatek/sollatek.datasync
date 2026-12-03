@@ -31,6 +31,18 @@ continue to require the versioned release flow below.
 GitHub Releases remain tag-based: the release branch authorizes publication, while
 the immutable `vMAJOR.MINOR.PATCH` tag and image digest identify what customers use.
 
+## Dependency validation before release builds
+
+The workflow checks a committed dependency review for the exact inputs it will build.
+Run `python .github/check-release-dependencies.py --fingerprint` with the same
+source, Dockerfile, and build-argument flags shown in the workflow. The output
+includes the input fingerprint and the receipt format. A maintainer records the
+official sources, stable version and compatibility findings, license terms and
+entitlements, and migration outcome in `.github/release-dependency-review.json`.
+Record the existing and proposed release terms when dependencies change. The
+workflow then requires vulnerability checks and the repository's tests before
+creating the release artifact.
+
 ## Promotion Rules
 
 1. Merge ordinary work to `develop` through a pull request.
