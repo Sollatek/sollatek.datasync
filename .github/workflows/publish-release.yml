@@ -11,6 +11,13 @@ on:
       - master
       - 'release/v*.*.*'
   workflow_dispatch:
+    inputs:
+      release_artifact:
+        description: Publish only the Linux image or also publish the downloadable release
+        type: choice
+        options: [linux-image, downloads-and-image]
+        default: downloads-and-image
+        required: true
 
 permissions:
   contents: read
@@ -125,11 +132,12 @@ jobs:
         run: dotnet test Sollatek.DataSync.sln -c Release --disable-build-servers -m:1 --verbosity minimal -p:RestoreLockedMode=true
 
   validate-release-dependencies:
-    name: Validate release dependencies
+    name: Validate downloadable release dependencies
     if: >-
       github.event_name == 'workflow_dispatch' &&
       github.ref_type == 'branch' &&
-      startsWith(github.ref, 'refs/heads/release/')
+      startsWith(github.ref, 'refs/heads/release/') &&
+      inputs.release_artifact == 'downloads-and-image'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -148,7 +156,8 @@ jobs:
         run: |
           set -euo pipefail
           python3 .github/check-release-dependencies.py --source "$GITHUB_SHA" \
-            --dockerfile deployment/publication/Dockerfile.binary --images-file "$RUNNER_TEMP/release-base-images"
+            --dockerfile deployment/publication/Dockerfile.binary \
+            --file deployment/publication/New-DataSyncReleaseBundle.ps1
           dotnet restore Sollatek.DataSync.sln --locked-mode --configfile NuGet.Config '-p:NuGetAudit=true' '-p:NuGetAuditMode=all' '-p:NuGetAuditLevel=low' '-p:WarningsAsErrors=NU1900%3BNU1901%3BNU1902%3BNU1903%3BNU1904%3BNU1905'
           project=Sollatek.DataSync/Sollatek.DataSync.csproj
           release_properties=(-p:DataSyncProvider=all -p:DataSyncMonitoringProvider=none -p:Configuration=Release)
@@ -159,6 +168,41 @@ jobs:
           dotnet restore "$project" --locked-mode --configfile NuGet.Config -p:SelfContained=true \
             -p:UseAppHost=true "${release_properties[@]}" "${audit_flags[@]}"
           jq -r '.targets | keys[]' Sollatek.DataSync/obj/project.assets.json
+
+  validate-linux-image-dependencies:
+    name: Validate Linux image dependencies
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.ref_type == 'branch' &&
+      startsWith(github.ref, 'refs/heads/release/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+
+      - name: Require Linux dependency review and audit both locked graphs
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/check-release-dependencies.py --source "$GITHUB_SHA" \
+            --dockerfile deployment/publication/Dockerfile.image \
+            --file deployment/publication/New-DataSyncLinuxImagePayload.ps1 \
+            --images-file "$RUNNER_TEMP/release-base-images"
+          for rid in linux-x64 linux-arm64; do
+            dotnet restore Sollatek.DataSync/Sollatek.DataSync.csproj --runtime "$rid" --locked-mode \
+              --configfile NuGet.Config -p:DataSyncProvider=all -p:DataSyncMonitoringProvider=none \
+              -p:Configuration=Release -p:SelfContained=false \
+              -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=low \
+              '-p:WarningsAsErrors=NU1900%3BNU1901%3BNU1902%3BNU1903%3BNU1904%3BNU1905'
+          done
 
       - name: Audit the pinned base for both release architectures
         shell: bash
@@ -174,10 +218,11 @@ jobs:
   publish-release:
     name: Publish approved public release
     if: >-
-      github.event_name == 'workflow_dispatch' &&
-      github.ref_type == 'branch' &&
-      startsWith(github.ref, 'refs/heads/release/')
-    needs: [validate, validate-release-dependencies]
+      !cancelled() &&
+      needs.validate.result == 'success' &&
+      needs.validate-linux-image-dependencies.result == 'success' &&
+      (inputs.release_artifact == 'linux-image' || needs.validate-release-dependencies.result == 'success')
+    needs: [validate, validate-release-dependencies, validate-linux-image-dependencies]
     runs-on: ubuntu-24.04
     environment:
       name: ${{ github.actor == vars.PUBLIC_RELEASE_OWNER && github.triggering_actor == vars.PUBLIC_RELEASE_OWNER && 'public-release-owner' || 'public-release' }}
@@ -218,10 +263,12 @@ jobs:
           global-json-file: global.json
 
       - name: Build approved release bundle
+        if: inputs.release_artifact == 'downloads-and-image'
         shell: pwsh
         run: ./deployment/publication/New-DataSyncReleaseBundle.ps1
 
       - name: Scan public release content
+        if: inputs.release_artifact == 'downloads-and-image'
         shell: pwsh
         run: |
           ./deployment/publication/Test-PublicReleaseContent.ps1 `
@@ -263,8 +310,29 @@ jobs:
             throw "Tag '$releaseTag' already exists and will not be moved or reused."
           }
 
+      - name: Prepare and scan both Linux image payloads
+        shell: pwsh
+        run: |
+          ./deployment/publication/New-DataSyncLinuxImagePayload.ps1
+          ./deployment/publication/Test-PublicReleaseContent.ps1 `
+            -ForbiddenTextBase64 $env:PUBLIC_RELEASE_EXCLUDED_TERMS_B64 `
+            -Path '.artifacts/linux-image'
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e # v4.3.0
+
+      - name: Confirm any existing image version matches this source
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          package="${IMAGE_REPOSITORY##*/}"
+          gh api "orgs/$GITHUB_REPOSITORY_OWNER/packages/container/$package/versions?per_page=100" --paginate |
+            jq -e --slurp --arg version "$VERSION" --arg source "sha-$GITHUB_SHA" '
+              all(.[][] | .metadata.container.tags | select(index($version)); index($source) != null)
+            '
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
@@ -277,8 +345,8 @@ jobs:
         id: image
         uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
         with:
-          context: .artifacts/release
-          file: .artifacts/release/Dockerfile.binary
+          context: .artifacts/linux-image
+          file: deployment/publication/Dockerfile.image
           platforms: linux/amd64,linux/arm64
           push: true
           provenance: false
@@ -294,6 +362,7 @@ jobs:
             org.opencontainers.image.version=${{ steps.release.outputs.version }}
 
       - name: Publish versioned GitHub release
+        if: inputs.release_artifact == 'downloads-and-image'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
