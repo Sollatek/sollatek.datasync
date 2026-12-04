@@ -31,6 +31,18 @@ continue to require the versioned release flow below.
 GitHub Releases remain tag-based: the release branch authorizes publication, while
 the immutable `vMAJOR.MINOR.PATCH` tag and image digest identify what customers use.
 
+## Dependency validation before release builds
+
+The workflow checks a committed dependency review for the exact inputs it will build.
+Run `python .github/check-release-dependencies.py --fingerprint` with the same
+source, Dockerfile, and build-argument flags shown in the workflow. The output
+includes the input fingerprint and the receipt format. A maintainer records the
+official sources, stable version and compatibility findings, license terms and
+entitlements, and migration outcome in `.github/release-dependency-review.json`.
+Record the existing and proposed release terms when dependencies change. The
+workflow then requires vulnerability checks and the repository's tests before
+creating the release artifact.
+
 ## Promotion Rules
 
 1. Merge ordinary work to `develop` through a pull request.
@@ -41,19 +53,25 @@ the immutable `vMAJOR.MINOR.PATCH` tag and image digest identify what customers 
 4. After QA approval, open **Actions**, select **Validate or publish DataSync
    release**, choose **Run workflow**, select the exact `release/vMAJOR.MINOR.PATCH`
    branch, and run it. Selecting that release branch is the explicit publication
-   signal. The equivalent GitHub CLI command is:
+   signal. Leave `release_artifact` set to `downloads-and-image` to publish both.
+   Choose `linux-image` for GHCR only. Each lane needs its own dependency review.
+   The Linux image uses only the Linux x64 and arm64 payloads, and validation
+   rejects any Windows native SQL networking files in those payloads. The
+   Windows and portable downloads stay gated until their redistribution terms
+   have been verified and recorded. The GitHub CLI commands are:
 
    ```powershell
    gh workflow run publish-release.yml --repo Sollatek/sollatek.datasync --ref release/v1.0.0
+   gh workflow run publish-release.yml --repo Sollatek/sollatek.datasync --ref release/v1.0.0 -f release_artifact=linux-image
    ```
-5. After validation passes, the configured release owner proceeds directly through
+5. After the selected validation passes, the configured release owner proceeds directly through
    the `public-release-owner` environment without a second reviewer. Any other
    authorized publisher must receive approval through the `public-release`
    environment. Only this manually dispatched release-branch job can build and
-   write the public GitHub Release and GHCR image. It creates
-   `vMAJOR.MINOR.PATCH` on the exact release commit; an existing tag or release fails
-   closed instead of being reused or overwritten.
-6. After publication succeeds, open and merge the pull request from the unchanged
+   write the public GitHub Release and GHCR image. Download publication creates
+   `vMAJOR.MINOR.PATCH` on the exact release commit. An existing tag, GitHub
+   Release, or image version from a different commit blocks publication.
+6. After the full release succeeds, open and merge the pull request from the unchanged
    release branch to `master`. Do not squash or rebase: the released commit must
    remain in `master` history with the same identity.
 7. Merge `master` back to `develop` so all release fixes are retained, then remove

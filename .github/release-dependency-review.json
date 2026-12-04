@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "reviews": {
+    "271141ee476f73290e2e0e4d14bac6f5fc9f3801090b0f7b669ca3f325747b0b": {
+      "reviewedBy": "Repository dependency verification",
+      "reviewedOn": "2026-12-04",
+      "sources": [
+        "https://api.nuget.org/v3/index.json",
+        "https://github.com/dotnet/core/blob/main/release-notes/10.0/10.0.15/10.0.15.md",
+        "https://github.com/dotnet/dotnet-docker/blob/main/README.runtime.md",
+        "https://github.com/dotnet/dotnet-docker/blob/main/documentation/azurelinux.md",
+        "https://www.nuget.org/packages/Microsoft.Data.SqlClient/7.1.2",
+        "https://www.nuget.org/packages/Microsoft.Data.SqlClient.SNI.runtime/7.1.2",
+        "https://github.com/xunit/abstractions.xunit/blob/main/license.txt"
+      ],
+      "versions": "This review covers only the Linux GHCR image. The .NET runtime remains 10.0.15 and switches from Ubuntu to the matching pinned Azure Linux 3.0 image. Trivy reported zero vulnerabilities in that digest on Linux amd64 and arm64. Application dependencies are restored in locked mode for both Linux RIDs.",
+      "licenses": "The public managed NuGet dependencies use the existing permissive terms. Microsoft.Data.SqlClient is MIT and uses managed networking on Linux. Its separately licensed Windows native SNI package is absent from both verified Linux payloads. The Windows and portable downloadable release has a separate licensing gate.",
+      "migration": "The framework-dependent Linux payloads retain the existing .NET runtime version, managed SQL provider, application configuration and entry point. The x64 and arm64 payloads both built without Windows SNI files."
+    }
+  }
+}

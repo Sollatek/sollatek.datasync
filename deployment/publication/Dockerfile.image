@@ -1,0 +1,8 @@
+ARG BASE_IMAGE=mcr.microsoft.com/dotnet/runtime:10.0.15-azurelinux3.0@sha256:3348108cc8085a3ec6ab8178aff93f181909549474e5d46b5cbd6d5a3bb36c46
+FROM ${BASE_IMAGE}
+ARG TARGETARCH
+WORKDIR /app
+COPY ${TARGETARCH}/ .
+ENV FileExport__rootPath=/app/volumes/webapi/exports
+VOLUME ["/app/volumes/webapi/exports"]
+ENTRYPOINT ["dotnet", "Sollatek.DataSync.dll"]
