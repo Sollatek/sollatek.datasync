@@ -131,6 +131,14 @@ jobs:
       - name: Test solution
         run: dotnet test Sollatek.DataSync.sln -c Release --disable-build-servers -m:1 --verbosity minimal -p:RestoreLockedMode=true
 
+      - name: Test Linux publishing inputs
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        run: |
+          python3 .github/check-release-dependencies.py --dockerfile deployment/publication/Dockerfile.image --file deployment/publication/New-DataSyncLinuxImagePayload.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'Linux dependency review failed.' }
+          ./deployment/publication/New-DataSyncLinuxImagePayload.ps1
+
   validate-release-dependencies:
     name: Validate downloadable release dependencies
     if: >-
