@@ -196,13 +196,7 @@ jobs:
             --dockerfile deployment/publication/Dockerfile.image \
             --file deployment/publication/New-DataSyncLinuxImagePayload.ps1 \
             --images-file "$RUNNER_TEMP/release-base-images"
-          for rid in linux-x64 linux-arm64; do
-            dotnet restore Sollatek.DataSync/Sollatek.DataSync.csproj --runtime "$rid" --locked-mode \
-              --configfile NuGet.Config -p:DataSyncProvider=all -p:DataSyncMonitoringProvider=none \
-              -p:Configuration=Release -p:SelfContained=false \
-              -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=low \
-              '-p:WarningsAsErrors=NU1900%3BNU1901%3BNU1902%3BNU1903%3BNU1904%3BNU1905'
-          done
+          pwsh -NoProfile -File deployment/publication/New-DataSyncLinuxImagePayload.ps1 -AuditOnly
 
       - name: Audit the pinned base for both release architectures
         shell: bash

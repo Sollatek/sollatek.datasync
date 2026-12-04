@@ -1,5 +1,8 @@
 [CmdletBinding()]
-param([string] $ArtifactRoot = (Join-Path $PWD '.artifacts/linux-image'))
+param(
+    [string] $ArtifactRoot = (Join-Path $PWD '.artifacts/linux-image'),
+    [switch] $AuditOnly
+)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -14,14 +17,28 @@ if (Test-Path -LiteralPath $destination) { throw 'Use an empty Linux image conte
 
 $project = Join-Path $repositoryRoot 'Sollatek.DataSync/Sollatek.DataSync.csproj'
 $config = Join-Path $repositoryRoot 'NuGet.Config'
+$properties = @(
+    '-p:Configuration=Release', '-p:SelfContained=false', '-p:UseAppHost=false',
+    '-p:DataSyncProvider=all', '-p:DataSyncMonitoringProvider=none'
+)
+dotnet restore $project --configfile $config --locked-mode @properties `
+    '-p:NuGetAudit=true' '-p:NuGetAuditMode=all' '-p:NuGetAuditLevel=low' `
+    '-p:WarningsAsErrors=NU1900%3BNU1901%3BNU1902%3BNU1903%3BNU1904%3BNU1905'
+if ($LASTEXITCODE -ne 0) { throw 'The locked DataSync NuGet audit failed.' }
+
 $runtimes = [ordered]@{ amd64 = 'linux-x64'; arm64 = 'linux-arm64' }
+$assetsPath = Join-Path (Split-Path -Parent $project) 'obj/project.assets.json'
+$targets = (Get-Content -LiteralPath $assetsPath -Raw | ConvertFrom-Json -AsHashtable).targets
+foreach ($runtime in $runtimes.Values) {
+    if (-not $targets.ContainsKey("net10.0/$runtime")) { throw "The audited graph is missing $runtime." }
+}
+if ($AuditOnly) { return }
+
 foreach ($arch in $runtimes.Keys) {
     $runtime = $runtimes[$arch]
     $payload = Join-Path $destination $arch
-    dotnet publish $project --configuration Release --runtime $runtime --no-self-contained `
-        --disable-build-servers -m:1 --output $payload --configfile $config `
-        -p:RestoreLockedMode=true -p:UseAppHost=false -p:DataSyncProvider=all `
-        -p:DataSyncMonitoringProvider=none -p:DebugType=None -p:DebugSymbols=false
+    dotnet publish $project --runtime $runtime --no-restore --no-self-contained `
+        --disable-build-servers -m:1 --output $payload @properties -p:DebugType=None -p:DebugSymbols=false
     if ($LASTEXITCODE -ne 0) { throw "DataSync publish failed for $runtime." }
 
     $windowsNative = @(Get-ChildItem -LiteralPath $payload -Recurse -File |
