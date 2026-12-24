@@ -16,6 +16,23 @@
       "versions": "This review covers only the Linux GHCR image. The .NET runtime remains 10.0.15 and switches from Ubuntu to the matching pinned Azure Linux 3.0 image. Trivy reported zero vulnerabilities in that digest on Linux amd64 and arm64. Application dependencies are restored in locked mode for both Linux RIDs.",
       "licenses": "The public managed NuGet dependencies use the existing permissive terms. Microsoft.Data.SqlClient is MIT and uses managed networking on Linux. Its separately licensed Windows native SNI package is absent from both verified Linux payloads. The Windows and portable downloadable release has a separate licensing gate.",
       "migration": "The framework-dependent Linux payloads retain the existing .NET runtime version, managed SQL provider, application configuration and entry point. The x64 and arm64 payloads both built without Windows SNI files."
+    },
+    "70064621e543a728179eb118ae951ccb90b3688fe61d77934e89996ad38e015d": {
+      "reviewedBy": "Repository dependency verification",
+      "reviewedOn": "2026-12-24",
+      "sources": [
+        "https://api.nuget.org/v3/index.json",
+        "https://github.com/dotnet/core/blob/main/release-notes/10.0/10.0.16/10.0.16.md",
+        "https://github.com/dotnet/dotnet-docker/blob/main/documentation/azurelinux.md",
+        "https://github.com/dotnet/dotnet-docker/blob/main/documentation/distroless.md",
+        "https://www.nuget.org/packages/Microsoft.Extensions.Hosting/10.0.16",
+        "https://www.nuget.org/packages/System.Security.Cryptography.Pkcs/10.0.16",
+        "https://www.nuget.org/packages/Microsoft.Data.SqlClient/7.1.2",
+        "https://www.nuget.org/packages/Microsoft.Data.SqlClient.SNI.runtime/7.1.2"
+      ],
+      "versions": "This review covers only the Linux GHCR image. The .NET SDK moves from 10.0.404 to 10.0.405, and the runtime and Microsoft.Extensions and System packages move from 10.0.15 to the 10.0.16 security release. The base image moves from Azure Linux 3.0 to its distroless-extra variant. Trivy reported no vulnerabilities in the pinned digest on Linux amd64 and arm64, while the full 10.0.16 image has nine high findings in expat, pcre2 and zstd. The locked NuGet audit reported no vulnerable packages. MongoDB.Driver 3.14.2, OpenTelemetry 1.22.0 and test tooling updates are deferred because they contain no required security fix.",
+      "licenses": "The updated Microsoft packages remain under the MIT license, and no package was added. Microsoft.Data.SqlClient is MIT and uses managed networking on Linux. Its separately licensed Windows native SNI package is absent from both verified Linux payloads. The Windows and portable downloadable release has a separate licensing gate.",
+      "migration": "The image has no shell. It keeps the root user of earlier releases, so existing export folders stay writable. Startup with sign-in and the filesystem provider, writes to a root-owned volume, culture and time zone data, and loading the SQL client were checked on Linux x64. No source migration was needed, and the complete test suite passed."
     }
   }
 }
