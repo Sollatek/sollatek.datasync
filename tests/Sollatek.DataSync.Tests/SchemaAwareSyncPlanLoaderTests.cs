@@ -72,6 +72,45 @@ public sealed class SchemaAwareSyncPlanLoaderTests
         Assert.Equal("2", Assert.IsType<SyncContractSnapshot>(approved.PendingAcceptance).SchemaVersion);
     }
 
+    [Theory]
+    [InlineData("other")]
+    [InlineData(null)]
+    public async Task LoadAsync_KeepsRunningWhenTheClientNoLongerSeesAnAcceptedEntity(string? configured)
+    {
+        var configuration = Configuration(configured);
+        var assets = await LoadAsync(Swagger("int64"), Configuration(), accepted: null);
+        var asset = Assert.Single(assets.Plan.MetadataEntities);
+        var unlisted = asset with { Key = "other" };
+        var accepted = SyncContractSnapshot.Create("1", configured is null ? [unlisted, asset] : [unlisted]);
+
+        var result = await LoadAsync(Swagger("int64"), configuration, accepted);
+
+        Assert.Equal(accepted.Entities.Select(x => x.Key), result.Plan.MetadataEntities.Select(x => x.Key));
+        Assert.Null(result.PendingAcceptance);
+
+        // Other changes still need a reviewed Schema:version.
+        if (configured is null)
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                LoadAsync(Swagger("uint64"), configuration, accepted));
+        }
+    }
+
+    private static async Task<SchemaAwareSyncPlanLoadResult> LoadAsync(
+        string swagger,
+        IConfiguration configuration,
+        SyncContractSnapshot? accepted)
+    {
+        using var client = new HttpClient(new JsonHandler(swagger));
+        return await SchemaAwareSyncPlanLoader.LoadAsync(
+            client,
+            configuration,
+            new SchemaContractOptions { Version = "1" },
+            new RecordingSyncContractStore { Snapshot = accepted },
+            NullLogger.Instance,
+            CancellationToken.None);
+    }
+
     [Fact]
     public async Task LoadAsync_DoesNotHideInvalidLocalSyncPlanBehindAcceptedContract()
     {
@@ -128,7 +167,7 @@ public sealed class SchemaAwareSyncPlanLoaderTests
         Assert.Contains("configured SyncPlan cannot be resolved", planException.Message);
     }
 
-    private static IConfiguration Configuration(string entity = "assets")
+    private static IConfiguration Configuration(string? entity = "assets")
     {
         return new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>

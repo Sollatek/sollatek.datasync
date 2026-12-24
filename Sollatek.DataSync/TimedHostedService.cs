@@ -70,7 +70,7 @@ public class TimedHostedService : IHostedService, IDisposable
     public async Task StartAsync(CancellationToken stoppingToken)
     {
         var loadResult = await SchemaAwareSyncPlanLoader.LoadAsync(
-            _httpClientFactory.CreateClient(),
+            _httpClientFactory.CreateClient(SwaggerDocumentAuthenticationHandler.ClientName),
             _configuration,
             SchemaContractOptions.FromConfiguration(_configuration),
             _syncContractStore,
