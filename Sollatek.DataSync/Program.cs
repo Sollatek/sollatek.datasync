@@ -35,6 +35,7 @@ using Sollatek.DataSync.Sql;
 #endif
 using Sollatek.DataSync.State;
 using Sollatek.DataSync.Storage;
+using Sollatek.DataSync.Sync;
 
 using IHost host = Host.CreateDefaultBuilder(args).ConfigureLogging((context, logging) =>
     {
@@ -161,6 +162,9 @@ using IHost host = Host.CreateDefaultBuilder(args).ConfigureLogging((context, lo
         });
         services.AddHttpClient();
         services.AddApiClients(apiUrl, oauthUrl, clientKey, clientSecret);
+        services.AddTransient<SwaggerDocumentAuthenticationHandler>();
+        services.AddHttpClient(SwaggerDocumentAuthenticationHandler.ClientName)
+            .AddHttpMessageHandler<SwaggerDocumentAuthenticationHandler>();
         services.AddHttpClient<PagedApiClient>(client =>
                 ConfigurePlatformHttpClient(client, apiUrl, syncOptions.ApiRequestTimeout))
             .AddHttpMessageHandler<ProtectedApiBearerTokenHandler>();

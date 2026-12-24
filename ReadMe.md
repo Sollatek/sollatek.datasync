@@ -216,6 +216,7 @@ DataSync persists the last accepted metadata contract selected from `x-sollatek-
 
 - If Swagger is unavailable or invalid and an accepted contract exists, DataSync logs a warning and runs with that last-known-good contract only when `Schema:version` and the resolved `SyncPlan` are unchanged.
 - If no accepted contract exists yet, Swagger must load successfully.
+- DataSync signs in with the configured API client to download documents from `Settings:apiUrl`. The documents then list only the operations that client may use, so give it permission for every entity in the `SyncPlan`. A document on another host is requested without credentials. If the client loses access to an entity it already copies, DataSync logs a warning, keeps the accepted metadata for that entity and retries failed runs instead of stopping.
 - A candidate contract is accepted only after the data run succeeds. DataSync saves the accepted contract before advancing successful-range checkpoints.
 - OpenAPI component-name changes such as `AssetSimple2` to a semantic name do not count as stored-data changes.
 - Nullable scalar/reference additions and relaxed nullability are compatible changes.
@@ -380,11 +381,16 @@ $env:SOL_SyncPlan__entities="customers;devices;pointsOfInterest;assets;rawdata/l
 Filesystem and Azure Blob storage use `FileExport` to decide where portal export files are saved.
 
 - `FileExport:format`: portal export format for filesystem or Azure Blob async export. Supported values: `csv`, `xml`, `xlsx`, and `parquet`. Paged API local writing supports `csv` and `parquet`.
+
 - `FileExport:folderFormat`: folder path under `FileExport:rootPath`. Defaults to `{entityKey}/year={date:yyyy}/month={date:MM}/day={date:dd}`. A value without `{...}` tokens is treated as a `DateOnly` format, so `yyyyMM` renders `202602`.
 - `FileExport:fileNameFormat`: file name under the rendered folder. Defaults to `part-{part:000000}.{format}`.
 - `FileExport:replaceExisting`: whether a rendered export file/blob can replace an existing object with the same name. Defaults to `true`. Set to `false` to keep existing files/blobs; async export skips existing daily outputs, and paged/copy exports fail before overwriting.
 - `FileExport:statePath`: local DataSync checkpoint state path. Defaults to `_state/sync-state.json` under the running app base directory. Relative paths are resolved from the running app base directory, not from `FileExport:rootPath`. When `State:provider` is `azureBlobStorage`, checkpoints are stored in blob state instead.
 - Supported path tokens: `{entity}`, `{entityKey}`, `{date}`, `{date:<format>}`, `{yyyy}`, `{MM}`, `{dd}`, `{part}`, `{part:<format>}`, and `{format}`.
+
+Empty portal CSV/Parquet files produce zero sync rows; native file exports copy valid empty files without changing their bytes. An empty Parquet file still requires a valid schema/footer. Zero-byte or truncated Parquet downloads fail instead of being reported as an empty successful result, and the reader closes the input stream when initialization fails. Paged filesystem writing returns no file when the input contains no rows.
+
+The CSV row reader preserves quoted text, including leading-zero identifiers, boolean-looking strings and empty strings; an unquoted empty field remains null. It also honors declared string metadata and accepts CR, LF and CRLF record endings. Parquet retains native column types and remains the preferred bulk format.
 
 Filesystem and Azure Blob async export preserve the portal export schema for the selected `FileExport:format`. They do not rename, remove, or coerce columns to match historical sample files. If a downstream consumer requires a legacy/sample schema, add an explicit projection/translation layer for that contract instead of relying on direct portal-file copy.
 
@@ -1037,7 +1043,7 @@ The API client is generated from Sollatek Platform swagger documents. The defaul
 
 ![How to get the swagger.json link from the documentation](Images/swagger_link_location.png)
 
-Other client generators can read the same swagger documents:
+The Swagger documents need the same authentication as the API: a bearer token, or an API key in the `X-Api-Key` header. Download the document with those credentials before you pass it to another client generator:
 
 - [NSwag](https://github.com/RicoSuter/NSwag)
 - [Swagger Codegen](https://github.com/swagger-api/swagger-codegen)

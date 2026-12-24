@@ -26,6 +26,16 @@ if (Test-Path -LiteralPath $artifactRootPath) {
     Remove-Item -LiteralPath $artifactRootPath -Recurse -Force
 }
 
+function Copy-WindowsSqlLicense {
+    param([Parameter(Mandatory)] [string] $Directory)
+
+    # The library's terms must accompany every download that contains it.
+    $libraries = @(Get-ChildItem -LiteralPath $Directory -Recurse -File -Filter 'Microsoft.Data.SqlClient.SNI*.dll')
+    if ($libraries.Count -gt 0) {
+        Copy-Item -LiteralPath 'deployment/publication/Microsoft.Data.SqlClient.SNI-LICENSE.txt' -Destination $Directory -Force
+    }
+}
+
 $portableRoot = Join-Path $artifactRootPath 'datasync'
 $selfContainedRoot = Join-Path $artifactRootPath 'self-contained'
 $licensePath = Join-Path $artifactRootPath 'LICENCE.md'
@@ -42,6 +52,7 @@ dotnet publish 'Sollatek.DataSync/Sollatek.DataSync.csproj' `
     -m:1 `
     -p:DataSyncProvider=all `
     -p:DataSyncMonitoringProvider=none `
+    -p:RestoreLockedMode=true `
     -p:DebugType=None `
     -p:DebugSymbols=false
 if ($LASTEXITCODE -ne 0) {
@@ -52,6 +63,7 @@ Remove-Item -LiteralPath (Join-Path $portableRoot 'appsettings.Development.json'
 Get-ChildItem -LiteralPath $portableRoot -Filter '*.pdb' -File -Recurse | Remove-Item -Force
 Copy-Item -LiteralPath 'deployment/publication/appsettings.public.json' -Destination (Join-Path $portableRoot 'appsettings.json') -Force
 Copy-Item -LiteralPath $licensePath -Destination (Join-Path $portableRoot 'LICENCE.md') -Force
+Copy-WindowsSqlLicense -Directory $portableRoot
 Copy-Item -LiteralPath 'deployment/publication/Dockerfile.binary' -Destination (Join-Path $artifactRootPath 'Dockerfile.binary') -Force
 
 tar --create --gzip --file (Join-Path $artifactRootPath 'sollatek-datasync-net10.tar.gz') --directory $portableRoot .
@@ -81,6 +93,7 @@ foreach ($target in $targets) {
         -p:UseAppHost=true `
         -p:DataSyncProvider=all `
         -p:DataSyncMonitoringProvider=none `
+        -p:RestoreLockedMode=true `
         -p:DebugType=None `
         -p:DebugSymbols=false
     if ($LASTEXITCODE -ne 0) {
@@ -91,6 +104,7 @@ foreach ($target in $targets) {
     Get-ChildItem -LiteralPath $targetRoot -Filter '*.pdb' -File -Recurse | Remove-Item -Force
     Copy-Item -LiteralPath 'deployment/publication/appsettings.public.json' -Destination (Join-Path $targetRoot 'appsettings.json') -Force
     Copy-Item -LiteralPath $licensePath -Destination (Join-Path $targetRoot 'LICENCE.md') -Force
+    Copy-WindowsSqlLicense -Directory $targetRoot
 
     $archivePath = Join-Path $artifactRootPath $target.Archive
     if ($target.Windows) {
