@@ -1,8 +1,10 @@
 ARG DOTNET_RUNTIME_IMAGE=runtime
-FROM mcr.microsoft.com/dotnet/${DOTNET_RUNTIME_IMAGE}:10.0 AS base
+FROM mcr.microsoft.com/dotnet/runtime:10.0.16-azurelinux3.0-distroless-extra@sha256:3e4c18643963c8ba28259fb5274195a5276f490ac198d05dde2eecbd37b34fa9 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-azurelinux3.0-distroless-extra@sha256:5efca42a75c78c16876e36912483be9152f5b26948a83500c364a2a0c9d61b04 AS aspnet
+FROM ${DOTNET_RUNTIME_IMAGE} AS base
 WORKDIR /app
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405-noble@sha256:20ea3ff66cb468380b277c332b64cf816a385e44179a11f43fbd9385de4b0f60 AS build
 WORKDIR /src
 ARG DATASYNC_PROVIDER=all
 ARG DATASYNC_MONITORING_PROVIDER=none
@@ -58,4 +60,6 @@ WORKDIR /app
 COPY --from=publish /app/publish .
 ENV FileExport__rootPath=/app/volumes/webapi/exports
 VOLUME ["/app/volumes/webapi/exports"]
+# Earlier releases ran as root, and existing export folders belong to it.
+USER 0
 ENTRYPOINT ["dotnet", "Sollatek.DataSync.dll"]
