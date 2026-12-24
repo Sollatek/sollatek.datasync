@@ -69,9 +69,9 @@ creating the release artifact.
    signal. Leave `release_artifact` set to `downloads-and-image` to publish both.
    Choose `linux-image` for GHCR only. Each lane needs its own dependency review.
    The Linux image uses only the Linux x64 and arm64 payloads, and validation
-   rejects any Windows native SQL networking files in those payloads. The
-   Windows and portable downloads stay gated until their redistribution terms
-   have been verified and recorded. The GitHub CLI commands are:
+   rejects any Windows native SQL networking files in those payloads. Downloads
+   that contain the Windows SQL Server library include its Microsoft terms, and
+   the dependency review records their acceptance. The GitHub CLI commands are:
 
    ```powershell
    gh workflow run publish-release.yml --repo Sollatek/sollatek.datasync --ref release/v1.0.0

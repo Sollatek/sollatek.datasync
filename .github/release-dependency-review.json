@@ -33,6 +33,23 @@
       "versions": "This review covers only the Linux GHCR image. The .NET SDK moves from 10.0.404 to 10.0.405, and the runtime and Microsoft.Extensions and System packages move from 10.0.15 to the 10.0.16 security release. The base image moves from Azure Linux 3.0 to its distroless-extra variant. Trivy reported no vulnerabilities in the pinned digest on Linux amd64 and arm64, while the full 10.0.16 image has nine high findings in expat, pcre2 and zstd. The locked NuGet audit reported no vulnerable packages. MongoDB.Driver 3.14.2, OpenTelemetry 1.22.0 and test tooling updates are deferred because they contain no required security fix.",
       "licenses": "The updated Microsoft packages remain under the MIT license, and no package was added. Microsoft.Data.SqlClient is MIT and uses managed networking on Linux. Its separately licensed Windows native SNI package is absent from both verified Linux payloads. The Windows and portable downloadable release has a separate licensing gate.",
       "migration": "The image has no shell. It keeps the root user of earlier releases, so existing export folders stay writable. Startup with sign-in and the filesystem provider, writes to a root-owned volume, culture and time zone data, and loading the SQL client were checked on Linux x64. No source migration was needed, and the complete test suite passed."
+    },
+    "0c955062478dcc946f5a22784f72a6fd06c29567ac054dce625ddf3d01658851": {
+      "reviewedBy": "Repository dependency verification",
+      "reviewedOn": "2026-12-24",
+      "sources": [
+        "https://api.nuget.org/v3/index.json",
+        "https://github.com/dotnet/core/blob/main/release-notes/10.0/10.0.16/10.0.16.md",
+        "https://github.com/dotnet/dotnet-docker/blob/main/documentation/azurelinux.md",
+        "https://github.com/dotnet/dotnet-docker/blob/main/documentation/distroless.md",
+        "https://www.nuget.org/packages/Microsoft.Extensions.Hosting/10.0.16",
+        "https://www.nuget.org/packages/System.Security.Cryptography.Pkcs/10.0.16",
+        "https://www.nuget.org/packages/Microsoft.Data.SqlClient/7.1.2",
+        "https://www.nuget.org/packages/Microsoft.Data.SqlClient.SNI.runtime/7.1.2"
+      ],
+      "versions": "This review covers the portable and self-contained downloads. The .NET SDK moves from 10.0.404 to 10.0.405, and the runtime and Microsoft.Extensions and System packages move from 10.0.15 to the 10.0.16 security release. The base image moves from Azure Linux 3.0 to its distroless-extra variant. Trivy reported no vulnerabilities in the pinned digest on Linux amd64 and arm64, while the full 10.0.16 image has nine high findings in expat, pcre2 and zstd. The locked NuGet audit reported no vulnerable packages. MongoDB.Driver 3.14.2, OpenTelemetry 1.22.0 and test tooling updates are deferred because they contain no required security fix.",
+      "licenses": "The updated Microsoft packages and the self-contained .NET runtime remain under the MIT license, and no package was added. Microsoft.Data.SqlClient is MIT. The portable, win-x64 and win-arm64 downloads contain Microsoft.Data.SqlClient.SNI 7.1.2 as Distributable Code. Its terms allow distribution inside an application when end users accept protective terms and the distributor indemnifies Microsoft. The release owner accepted these terms on 2026-12-24. Each of those downloads now includes the terms in Microsoft.Data.SqlClient.SNI-LICENSE.txt. The Linux and macOS downloads do not contain the library.",
+      "migration": "All seven archives built. The licence file is present in exactly the three downloads that contain the library, and the win-x64 download starts on .NET 10.0.16. Dockerfile.binary uses the distroless-extra base, which has no shell, and keeps the root user of earlier releases. No source migration was needed, and the complete test suite passed."
     }
   }
 }
