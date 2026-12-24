@@ -216,6 +216,7 @@ DataSync persists the last accepted metadata contract selected from `x-sollatek-
 
 - If Swagger is unavailable or invalid and an accepted contract exists, DataSync logs a warning and runs with that last-known-good contract only when `Schema:version` and the resolved `SyncPlan` are unchanged.
 - If no accepted contract exists yet, Swagger must load successfully.
+- DataSync signs in with the configured API client to download documents from `Settings:apiUrl`. The documents then list only the operations that client may use, so give it permission for every entity in the `SyncPlan`. A document on another host is requested without credentials. If the client loses access to an entity it already copies, DataSync logs a warning, keeps the accepted metadata for that entity and retries failed runs instead of stopping.
 - A candidate contract is accepted only after the data run succeeds. DataSync saves the accepted contract before advancing successful-range checkpoints.
 - OpenAPI component-name changes such as `AssetSimple2` to a semantic name do not count as stored-data changes.
 - Nullable scalar/reference additions and relaxed nullability are compatible changes.
@@ -1037,7 +1038,7 @@ The API client is generated from Sollatek Platform swagger documents. The defaul
 
 ![How to get the swagger.json link from the documentation](Images/swagger_link_location.png)
 
-Other client generators can read the same swagger documents:
+The Swagger documents need the same authentication as the API: a bearer token, or an API key in the `X-Api-Key` header. Download the document with those credentials before you pass it to another client generator:
 
 - [NSwag](https://github.com/RicoSuter/NSwag)
 - [Swagger Codegen](https://github.com/swagger-api/swagger-codegen)

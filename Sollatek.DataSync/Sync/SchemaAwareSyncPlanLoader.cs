@@ -60,9 +60,10 @@ public static class SchemaAwareSyncPlanLoader
                 UsedLastKnownGood: true);
         }
 
-        var candidatePlan = SwaggerBackedSyncPlanResolver.Resolve(
-            registry,
-            configuredSyncPlan);
+        var candidatePlan = new SwaggerBackedSyncPlan(
+            SwaggerSyncPlanResolver.Resolve(
+                KeepAcceptedEntities(registry, accepted, options, logger),
+                configuredSyncPlan));
         var candidate = SyncContractSnapshot.Create(
             options.Version,
             candidatePlan.MetadataEntities);
@@ -123,6 +124,46 @@ public static class SchemaAwareSyncPlanLoader
             candidatePlan,
             candidate,
             UsedLastKnownGood: false);
+    }
+
+    /// <summary>
+    /// The documents list only what the API client may use. An accepted entity that is no longer listed keeps
+    /// its accepted metadata, so a permission change fails the run, which is retried, and not the service start.
+    /// </summary>
+    private static IReadOnlyList<SwaggerSyncEntityMetadata> KeepAcceptedEntities(
+        SwaggerSyncMetadataRegistry registry,
+        SyncContractSnapshot? accepted,
+        SchemaContractOptions options,
+        ILogger logger)
+    {
+        var current = registry.OrderedEntities;
+        if (accepted is null ||
+            !string.Equals(accepted.SchemaVersion, options.Version, StringComparison.Ordinal))
+        {
+            return current;
+        }
+
+        var currentByKey = current.ToDictionary(x => x.Key, StringComparer.OrdinalIgnoreCase);
+        var unlisted = accepted.Entities
+            .Select(x => x.Key)
+            .Where(key => !currentByKey.ContainsKey(key))
+            .ToArray();
+        if (unlisted.Length == 0)
+        {
+            return current;
+        }
+
+        logger.LogWarning(
+            "Swagger no longer lists these accepted sync entities: {Entities}. Their accepted metadata stays in use. Check that the API client still has permission to read them.",
+            string.Join(", ", unlisted));
+
+        var acceptedKeys = accepted.Entities
+            .Select(x => x.Key)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return accepted.Entities
+            .Select(x => currentByKey.GetValueOrDefault(x.Key, x))
+            .Concat(current.Where(x => !acceptedKeys.Contains(x.Key)))
+            .ToArray();
     }
 
     private static InvalidOperationException BuildBreakingChangeException(
