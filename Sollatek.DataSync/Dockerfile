@@ -1,6 +1,6 @@
 ARG DOTNET_RUNTIME_IMAGE=runtime
-FROM mcr.microsoft.com/dotnet/runtime:10.0.16-azurelinux3.0-distroless-extra@sha256:3e4c18643963c8ba28259fb5274195a5276f490ac198d05dde2eecbd37b34fa9 AS runtime
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-azurelinux3.0-distroless-extra@sha256:5efca42a75c78c16876e36912483be9152f5b26948a83500c364a2a0c9d61b04 AS aspnet
+FROM mcr.microsoft.com/dotnet/runtime:11.0.1-azurelinux3.0-distroless-extra@sha256:5daaa3b6d568672c6182d7c51a9967bc5221a18b0b602cf56db6a9d5a31175c9 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0.1-azurelinux3.0-distroless-extra@sha256:3d830cad2e3676dd0a544f3454c73c27b44862ddbef661d4c414b758b96e0842 AS aspnet
 FROM ${DOTNET_RUNTIME_IMAGE} AS base
 WORKDIR /app
 
